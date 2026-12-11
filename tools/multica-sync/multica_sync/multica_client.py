@@ -41,6 +41,9 @@ class MulticaClient:
                 "issue", "list",
                 "--project", project,
                 "--metadata", f"external_id={external_id}",
+                # Done issues are listed by default, but cancelled ones are
+                # hidden; a synced issue must stay idempotent in any status.
+                "--include-closed",
                 "--output", "json",
             ]
         )

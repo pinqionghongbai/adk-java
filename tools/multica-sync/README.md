@@ -23,7 +23,7 @@ tools/multica-sync/
 │   ├── multica_client.py    # multica CLI 封装
 │   ├── pipeline.py          # 三段编排
 │   └── cli.py               # 命令行入口
-└── tests/                   # 20 个单测，不依赖 gh / multica
+└── tests/                   # 24 个单测，不依赖 gh / multica
 ```
 
 ## 三段流水线
@@ -57,8 +57,10 @@ GitHub adapter 刻意保持与既有 Phase 0 脚本一致：`gh issue list` 字�
 ## 幂等约定
 
 - 幂等键：`metadata.external_id = github:<owner/repo>#<number>`。
-- 查询必须用 `issue list --project <id> --metadata external_id=<key>`：
-  `issue search` 的返回体不带 metadata，只能用于文本发现，不能用于幂等判断。
+- 查询必须用 `issue list --project <id> --metadata external_id=<key> --include-closed`：
+  `issue search` 的返回体不带 metadata（恒为 `{}`），只能用于文本发现，不能用于幂等判断；
+  用 search + metadata 比对会让已同步 issue 永远匹配不到，从而依赖 create 的重复单守卫。
+  `--include-closed` 保证已关闭/取消的父单也能命中，不重复建单。
 - 查不到才建单；标题变化不影响命中（以 external_id 为准，不以标题为准）。
 - `--dry-run` 只读：不发任何 Multica 写调用，输出 `would_create` 事件。
 - 单条失败会记录 `failed` 并以退出码 1 结束，由调用方决定是否重试。

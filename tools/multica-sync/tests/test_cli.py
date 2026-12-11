@@ -26,6 +26,32 @@ class CliTest(unittest.TestCase):
         self.assertFalse(payload["ok"])
         self.assertIn("github", payload["error"])
 
+    def test_second_sync_is_skipped_and_exits_zero(self) -> None:
+        adapter = FakeAdapter(
+            items=[{"number": 1, "title": "one", "body": "b"}]
+        )
+        client = FakeMulticaClient()
+
+        with mock.patch.object(cli, "create_adapter", return_value=adapter), \
+                mock.patch.object(cli, "MulticaClient", return_value=client):
+            first_buffer = io.StringIO()
+            with redirect_stdout(first_buffer):
+                first_code = cli.main(["--repo", "owner/repo", "--project", "p"])
+            second_buffer = io.StringIO()
+            with redirect_stdout(second_buffer):
+                second_code = cli.main(["--repo", "owner/repo", "--project", "p"])
+
+        first = json.loads(first_buffer.getvalue())
+        second = json.loads(second_buffer.getvalue())
+        self.assertEqual(first_code, 0)
+        self.assertEqual(second_code, 0)
+        self.assertEqual(len(first["created"]), 1)
+        self.assertEqual(second["created"], [])
+        self.assertEqual(
+            [event["action"] for event in second["events"]], ["skipped"]
+        )
+        self.assertEqual(len(client.issues), 1)
+
     def test_dry_run_exits_zero_and_prints_unified_events(self) -> None:
         adapter = FakeAdapter(
             items=[{"number": 1, "title": "one", "body": "b"}]
